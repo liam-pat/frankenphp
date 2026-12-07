@@ -9,28 +9,44 @@ permissions:
   packages: write
 
 jobs:
-  build:
+  version:
     if: github.event.deleted == false
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      php: ${{ steps.version.outputs.php }}
+      image: ${{ steps.version.outputs.image }}
     steps:
-      - uses: actions/checkout@v6
-      - uses: docker/setup-qemu-action@v4
-        with:
-          platforms: arm64
-      - uses: docker/setup-buildx-action@v4
-
-      - name: Build and publish images
-        shell: bash
-        env:
-          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - id: version
         run: |
-          tag="${GITHUB_REF_NAME#v}"
-          export PHP_VERSION="${tag#php}"
-          image="ghcr.io/${GITHUB_REPOSITORY,,}:$tag"
-          platforms="linux/amd64,linux/arm64"
+          image_tag="${GITHUB_REF_NAME#v}" # v8.6 becomes 8.6.
+          php_version="${image_tag#php}" # php8.6 becomes 8.6.
+          repository=$(echo "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')
 
-          printf '%s\n' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker buildx build --platform "$platforms" --push --build-arg PHP_VERSION \
-            --target dev -t "$image-dev" .
-          docker buildx build --platform "$platforms" --push --build-arg PHP_VERSION \
-            --target prod -t "$image" .
+          echo "tag=$image_tag" >> "$GITHUB_OUTPUT"
+          echo "php=$php_version" >> "$GITHUB_OUTPUT"
+          echo "image=ghcr.io/$repository" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build ${{ matrix.target || 'production' }}
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ['', dev] # Empty uses the Dockerfile's default stage.
+    uses: docker/github-builder/.github/workflows/build.yml@v1
+    with:
+      target: ${{ matrix.target }}
+      platforms: linux/amd64,linux/arm64
+      distribute: true # One native runner per platform.
+      output: image
+      push: true
+      sign: 'false'
+      build-args: PHP_VERSION=${{ needs.version.outputs.php }}
+      meta-images: ${{ needs.version.outputs.image }}
+      meta-tags: type=raw,value=${{ needs.version.outputs.tag }}${{ matrix.target == 'dev' && '-dev' || '' }}
+    secrets:
+      registry-auths: |
+        - registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
