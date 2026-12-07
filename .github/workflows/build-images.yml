@@ -1,0 +1,36 @@
+name: Publish FrankenPHP images
+
+on:
+  push:
+    tags: ['php[0-9]+.[0-9]+', 'v?[0-9]+.[0-9]+']
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    if: github.event.deleted == false
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: docker/setup-qemu-action@v4
+        with:
+          platforms: arm64
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Build and publish images
+        shell: bash
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          export PHP_VERSION="${tag#php}"
+          image="ghcr.io/${GITHUB_REPOSITORY,,}:$tag"
+          platforms="linux/amd64,linux/arm64"
+
+          printf '%s\n' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker buildx build --platform "$platforms" --push --build-arg PHP_VERSION \
+            --target dev -t "$image-dev" .
+          docker buildx build --platform "$platforms" --push --build-arg PHP_VERSION \
+            --target prod -t "$image" .
