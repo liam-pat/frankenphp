@@ -20,6 +20,6 @@ RUN apk add --no-cache bash openssh-client curl unzip wget git \
 COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
 
 FROM base AS dev
-RUN install-php-extensions xdebug
+RUN install-php-extensions xdebug/xdebug@3.6.0alpha1
 
 FROM base AS prod
