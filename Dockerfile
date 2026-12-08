@@ -8,7 +8,6 @@ RUN apk add --no-cache bash openssh-client curl unzip wget git \
         calendar \
         ftp \
         gd \
-        igbinary \
         mbstring \
         exif \
         mongodb \
