@@ -2,6 +2,15 @@ ARG PHP_VERSION=8.6
 
 FROM dunglas/frankenphp:1-php${PHP_VERSION}-alpine AS base
 
+# PHP 8.6 omits PECL. Bootstrap it from PHP's bundled installer.
+RUN if ! command -v pecl >/dev/null; then \
+        docker-php-source extract \
+        && php -n -d memory_limit=-1 /usr/src/php/pear/install-pear-nozlib.phar \
+            -d /usr/local/lib/php -b /usr/local/bin \
+        && docker-php-source delete \
+        && pecl version; \
+    fi
+
 RUN apk add --no-cache bash openssh-client curl unzip wget git \
     && install-php-extensions \
         bcmath \

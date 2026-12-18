@@ -3,6 +3,16 @@ name: Publish FrankenPHP images
 on:
   push:
     tags: ['php[0-9]+.[0-9]+', 'v?[0-9]+.[0-9]+']
+  workflow_dispatch:
+    inputs:
+      php_tag:
+        description: PHP image tag to rebuild
+        type: choice
+        required: true
+        default: php8.6
+        options:
+          - php8.6
+          - php8.5
 
 permissions:
   contents: read
@@ -10,7 +20,7 @@ permissions:
 
 jobs:
   version:
-    if: github.event.deleted == false
+    if: github.event_name == 'workflow_dispatch' || !github.event.deleted
     runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.version.outputs.tag }}
@@ -18,8 +28,10 @@ jobs:
       image: ${{ steps.version.outputs.image }}
     steps:
       - id: version
+        env:
+          IMAGE_TAG: ${{ inputs.php_tag || github.ref_name }}
         run: |
-          image_tag="${GITHUB_REF_NAME#v}" # v8.6 becomes 8.6.
+          image_tag="${IMAGE_TAG#v}" # v8.6 becomes 8.6.
           php_version="${image_tag#php}" # php8.6 becomes 8.6.
           repository=$(echo "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')
 
