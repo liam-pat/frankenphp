@@ -13,7 +13,7 @@ fi
 SH
 
 RUN install-php-extensions \
-    bcmath calendar exif ftp gd mbstring mongodb opcache \
+    bcmath calendar exif ftp gd intl mbstring mongodb opcache \
     pcntl pdo_mysql pdo_pgsql pgsql redis-6.4.0RC3 sockets zip
 
 RUN apk add --no-cache bash curl git openssh-client unzip
